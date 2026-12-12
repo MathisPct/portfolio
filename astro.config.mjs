@@ -4,6 +4,6 @@ import sitemap from '@astrojs/sitemap';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https:/.mathispct.fr',
+	site: 'https://portfolio.mathispct.fr',
 	integrations: [mdx(), sitemap()],
 });
