@@ -4,6 +4,7 @@ import BaseHead from '../components/BaseHead.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
+import 'katex/dist/katex.min.css';
 
 type Props = CollectionEntry<'blog'>['data'];
 
@@ -86,6 +87,19 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 			.last-updated-on {
 				font-style: italic;
 			}
+
+			.prose :global(.math-display) {
+				display: block;
+				overflow-x: auto;
+				overflow-y: hidden;
+			}
+			.prose :global(pre.mermaid) {
+				display: flex;
+				justify-content: center;
+				background: none;
+				border: none;
+				padding: 0;
+			}
 		</style>
 		<script>
 			const images = document.querySelectorAll("img");
@@ -146,6 +160,18 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 			</article>
 		</main>
 		<Footer />
+		<script>
+			// Diagrammes ```mermaid des README : mermaid n'est chargé que si la page en contient.
+			// Pas d'await au premier niveau : le chunk mermaid réimporte ce module (cycle).
+			async function renderMermaid() {
+				const diagrams = document.querySelectorAll<HTMLElement>('pre.mermaid');
+				if (diagrams.length === 0) return;
+				const { default: mermaid } = await import('mermaid');
+				mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
+				await mermaid.run({ nodes: diagrams });
+			}
+			renderMermaid().catch((error) => console.error('Mermaid :', error));
+		</script>
 		<script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
 		<script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
 	</body>
