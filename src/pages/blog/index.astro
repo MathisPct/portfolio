@@ -109,7 +109,7 @@ const posts = (await getCollection('blog')).sort(
 						posts.map((post) => (
 							<li>
 								<a href={`/blog/${post.id}/`}>
-									<img src={post.data.thumbnail} width={720} height={360} aria-label="Image de couverture"></img>
+									<img src={post.data.thumbnail} width={720} height={360} aria-label="Image de couverture" />
 									<h4 class="title">{post.data.title}</h4>
 								</a>
 							</li>
