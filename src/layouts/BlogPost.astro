@@ -110,6 +110,20 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 			.prose :global(.katex-display > .katex) {
 				white-space: normal;
 			}
+			/* … et un long \text{…} passe à la ligne entre ses mots, pour tenir sur un
+			   écran de téléphone (ses espaces sont rendus sécables dans markdown.ts). */
+			.prose :global(.katex .katex-base:has(> .text)) {
+				white-space: normal;
+				width: auto;
+			}
+			/* L'espace qui suit le = après ce texte passe devant l'élément suivant :
+			   sinon, en fin de ligne, il part seul sur une ligne vide. */
+			.prose :global(.katex .katex-base:has(> .text) > .mspace:last-child) {
+				margin-right: 0 !important;
+			}
+			.prose :global(.katex .katex-base:has(> .text) + .katex-base) {
+				margin-left: 0.2778em;
+			}
 			.prose :global(.plantuml) {
 				text-align: center;
 			}

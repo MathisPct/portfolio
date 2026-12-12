@@ -11,12 +11,35 @@ const PLANTUML_SERVER = 'https://www.plantuml.com/plantuml/svg/';
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const PLANTUML_BASE64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 
+// Lettres accentuées (è, é, ç… ou \`e, \'e, \c{c}…) : KaTeX les découpe en lettre + accent
+// dessinés à part, entre lesquels le navigateur peut couper la ligne (« paramè / tres »).
+// Écrites \char"E8{}, elles restent un seul caractère.
+const TEXT_ACCENTS: Record<string, string> = { '`': '\u0300', "'": '\u0301', '^': '\u0302', '"': '\u0308', '~': '\u0303', c: '\u0327' };
+
+function keepAccentedLetters(tex: string): string {
+    return tex
+        .replace(/(?<!\\)\\([`'^"~]|c(?=\{))(?:\{([A-Za-z])\}|([A-Za-z]))/g, (match, accent, braced, bare) =>
+            ((braced ?? bare) + TEXT_ACCENTS[accent]).normalize('NFC'),
+        )
+        .replace(/[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F]/g, (letter) =>
+            `\\char"${letter.codePointAt(0)!.toString(16).toUpperCase()}{}`,
+        );
+}
+
 function renderMath(tex: string, displayMode: boolean): string {
-    return katex.renderToString(tex.trim(), {
+    const html = katex.renderToString(keepAccentedLetters(tex.trim()), {
         displayMode,
         throwOnError: false,
         output: 'html',
+        // Les polices KaTeX n'ont pas les lettres accentuées : le navigateur les prend
+        // dans la police de secours, inutile de le signaler à chaque formule.
+        strict: (code: string) => (code === 'symbolNotInFont' ? 'ignore' : 'warn'),
     });
+    // KaTeX écrit les espaces d'un \text{…} en espaces insécables : rendus sécables, le
+    // texte peut passer à la ligne entre ses mots. (~ et \ gardent leurs espaces insécables.)
+    return html.replace(/<span class="mord">([^<]*)<\/span>/g, (match, text) =>
+        `<span class="mord">${text.replace(/\u00a0/g, ' ')}</span>`,
+    );
 }
 
 function escapeHtml(text: string): string {
