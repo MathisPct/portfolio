@@ -56,6 +56,12 @@ async function getAllRepos(username, headers) {
   return repos;
 }
 
+// URL de la miniature si le dépôt contient bien un thumbnail.png, sinon null.
+async function getThumbnail(url: string): Promise<string | null> {
+    const res = await fetch(url, { method: 'HEAD', headers });
+    return res.ok ? url : null;
+}
+
 export async function getProjectsList(): Promise<GitHubProjectSchema[]> {
     const repos = await getAllRepos(GITHUB_USERNAME, headers);    
     const projects: GitHubProjectSchema[] = [];
@@ -72,7 +78,7 @@ export async function getProjectsList(): Promise<GitHubProjectSchema[]> {
             title: repo.name,
             name: repo.name,
             url: repo.html_url,
-            thumbnail: `${domainPrefix}thumbnail.png`,
+            thumbnail: await getThumbnail(`${domainPrefix}thumbnail.png`),
             description: repo.description,
             readme: null,
             pubDate: new Date(repo.created_at),
