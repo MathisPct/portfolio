@@ -105,6 +105,18 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 			.prose :global(pre) {
 				overflow-x: auto;
 			}
+			/* Une formule trop longue passe à la ligne après =, ×, +…
+			   (KaTeX l'interdit par défaut dans les formules en bloc). */
+			.prose :global(.katex-display > .katex) {
+				white-space: normal;
+			}
+			/* Formule dans une phrase qui ne tient pas, même réduite : elle défile seule. */
+			.prose :global(.math-inline.math-overflow) {
+				display: block;
+				max-width: 100%;
+				overflow-x: auto;
+				overflow-y: hidden;
+			}
 			.prose :global(.plantuml) {
 				text-align: center;
 			}
@@ -193,6 +205,57 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 				await mermaid.run({ nodes: diagrams });
 			}
 			renderMermaid().catch((error) => console.error('Mermaid :', error));
+
+			// Formules LaTeX : un morceau qui ne peut pas passer à la ligne (un long \text{…},
+			// une fraction…) et dépasse la largeur disponible est réduit pour tenir,
+			// sans descendre sous MIN_SCALE pour rester lisible. Au-delà, il défile seul.
+			const MIN_SCALE = 0.55;
+			const formulas = document.querySelectorAll<HTMLElement>('.readme .math');
+
+			// Largeur du bloc qui contient la formule (paragraphe, élément de liste, cellule…).
+			function availableWidth(element: HTMLElement): number {
+				let block = element.parentElement;
+				while (block && getComputedStyle(block).display.startsWith('inline')) {
+					block = block.parentElement;
+				}
+				if (!block) return Infinity;
+				const style = getComputedStyle(block);
+				return block.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+			}
+
+			function fitFormula(formula: HTMLElement) {
+				const katex = formula.querySelector<HTMLElement>('.katex');
+				if (!katex) return;
+				katex.style.fontSize = '';
+				formula.classList.remove('math-overflow');
+
+				const pieces = katex.querySelectorAll<HTMLElement>('.katex-html > .katex-base');
+				const widest = Math.max(0, ...Array.from(pieces, (piece) => piece.getBoundingClientRect().width));
+				const available = formula.classList.contains('math-display') ? formula.clientWidth : availableWidth(formula);
+				if (!widest || widest <= available) return;
+
+				const scale = Math.max(MIN_SCALE, available / widest);
+				katex.style.fontSize = `${parseFloat(getComputedStyle(katex).fontSize) * scale}px`;
+				if (widest * scale > available) formula.classList.add('math-overflow');
+			}
+
+			function fitFormulas() {
+				formulas.forEach(fitFormula);
+			}
+
+			if (formulas.length > 0) {
+				fitFormulas();
+				// Les polices KaTeX changent la largeur des formules une fois chargées.
+				document.fonts.ready.then(fitFormulas);
+				let frame = 0;
+				let lastWidth = window.innerWidth;
+				window.addEventListener('resize', () => {
+					if (window.innerWidth === lastWidth) return;
+					lastWidth = window.innerWidth;
+					cancelAnimationFrame(frame);
+					frame = requestAnimationFrame(fitFormulas);
+				});
+			}
 		</script>
 		<script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
 		<script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
