@@ -19,7 +19,19 @@ const { selector } = Astro.props;
 </dialog>
 
 <style is:global>
+	/* Bouton ajouté autour de chaque image : invisible, l'image garde sa place. */
 	.zoomable {
+		display: inline-block;
+		max-width: 100%;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		font: inherit;
+		line-height: 0;
+		vertical-align: bottom;
+		color: inherit;
+		background: none;
 		cursor: zoom-in;
 	}
 	.zoomable:focus-visible {
@@ -130,6 +142,7 @@ const { selector } = Astro.props;
 
 			zoomed.src = image.currentSrc || image.src;
 			zoomed.alt = image.alt;
+			dialog.setAttribute('aria-label', image.alt ? `Image agrandie : ${image.alt}` : 'Image agrandie');
 			zoomed.style.width = `${width * scale}px`;
 			zoomed.style.height = `${height * scale}px`;
 			dialog.showModal();
@@ -164,22 +177,22 @@ const { selector } = Astro.props;
 			closing = false;
 		}
 
+		// Chaque image est placée dans un vrai <button> : il est atteignable avec Tab,
+		// s'active avec Entrée ou Espace et est annoncé comme bouton par les lecteurs d'écran.
+		// Ajouté par le script : sans JavaScript, les images restent de simples images.
 		const selector = dialog.dataset.selector ?? '';
 		document.querySelectorAll<HTMLImageElement>(selector).forEach((image) => {
-			if (image.closest('a')) return;
+			if (image.closest('a, button')) return;
 
-			image.classList.add('zoomable');
-			image.tabIndex = 0;
-			image.setAttribute('role', 'button');
-			image.setAttribute('aria-label', image.alt ? `Agrandir l'image : ${image.alt}` : "Agrandir l'image");
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'zoomable';
+			button.setAttribute('aria-haspopup', 'dialog');
+			button.setAttribute('aria-label', image.alt ? `Agrandir l'image : ${image.alt}` : "Agrandir l'image");
+			image.replaceWith(button);
+			button.append(image);
 
-			image.addEventListener('click', () => open(image));
-			image.addEventListener('keydown', (event) => {
-				if (event.key === 'Enter' || event.key === ' ') {
-					event.preventDefault();
-					open(image);
-				}
-			});
+			button.addEventListener('click', () => open(image));
 		});
 
 		// Un clic n'importe où (image, fond, bouton) referme la fenêtre.
