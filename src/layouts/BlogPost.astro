@@ -4,6 +4,7 @@ import BaseHead from '../components/BaseHead.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
+import ImageZoom from '../components/ImageZoom.astro';
 import 'katex/dist/katex.min.css';
 import { DEFAULT_IMAGE } from '../consts';
 
@@ -163,11 +164,14 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 						Readme
 					</span>
 					<hr/>
-					<slot />
+					<div class="readme">
+						<slot />
+					</div>
 				</div>
 			</article>
 		</main>
 		<Footer />
+		<ImageZoom selector=".readme img" />
 		<script>
 			// Diagrammes ```mermaid des README : mermaid n'est chargé que si la page en contient.
 			// Pas d'await au premier niveau : le chunk mermaid réimporte ce module (cycle).
