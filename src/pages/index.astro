@@ -58,6 +58,14 @@ const posts = (await getCollection('blog')).sort(
             display: block;
         }
 
+        ul li a img {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 2 / 1;
+            object-fit: cover;
+        }
+
         .title {
             margin: 0;
             color: rgb(var(--black));

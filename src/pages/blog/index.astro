@@ -54,8 +54,11 @@ const posts = (await getCollection('blog')).sort(
 			}
 
 			ul li a img {
+				display: block;
 				width: 100%;
-                min-height: 232px;
+				height: auto;
+				aspect-ratio: 2 / 1;
+				object-fit: cover;
 			}
 
 			.title {
