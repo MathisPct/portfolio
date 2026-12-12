@@ -1,0 +1,207 @@
+---
+// Agrandit en plein écran, dans une fenêtre modale, les images du contenu d'un projet.
+// Les images placées dans un lien (badges, logos cliquables…) gardent leur lien.
+interface Props {
+	/** Sélecteur des images qu'on peut agrandir. */
+	selector: string;
+}
+
+const { selector } = Astro.props;
+---
+
+<dialog class="image-zoom" aria-label="Image agrandie" data-selector={selector}>
+	<button type="button" class="image-zoom-close" aria-label="Fermer">
+		<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+			<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+		</svg>
+	</button>
+	<img class="image-zoom-img" alt="" />
+</dialog>
+
+<style is:global>
+	/* Bouton ajouté autour de chaque image : invisible, l'image garde sa place. */
+	.zoomable {
+		display: inline-block;
+		max-width: 100%;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		font: inherit;
+		line-height: 0;
+		vertical-align: bottom;
+		color: inherit;
+		background: none;
+		cursor: zoom-in;
+	}
+	.zoomable:focus-visible {
+		outline: 3px solid var(--accent);
+		outline-offset: 3px;
+	}
+
+	html:has(dialog.image-zoom[open]) {
+		overflow: hidden;
+	}
+
+	dialog.image-zoom {
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		overflow: hidden;
+		cursor: zoom-out;
+	}
+	dialog.image-zoom[open] {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	dialog.image-zoom::backdrop {
+		background: rgba(15, 18, 25, 0.88);
+		animation: image-zoom-fade 0.25s ease;
+	}
+	dialog.image-zoom.closing::backdrop {
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+
+	.image-zoom-img {
+		display: block;
+		border-radius: 6px;
+		background: #fff;
+		box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+		transform-origin: top left;
+	}
+
+	.image-zoom-close {
+		position: absolute;
+		top: 1rem;
+		right: 1rem;
+		display: flex;
+		padding: 0.5rem;
+		border: 0;
+		border-radius: 50%;
+		color: #fff;
+		background: rgba(255, 255, 255, 0.12);
+		cursor: pointer;
+	}
+	.image-zoom-close:hover,
+	.image-zoom-close:focus-visible {
+		background: rgba(255, 255, 255, 0.25);
+	}
+
+	@keyframes image-zoom-fade {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		dialog.image-zoom::backdrop {
+			animation: none;
+		}
+	}
+</style>
+
+<script>
+	const MARGIN = 0.92; // part de l'écran occupée au maximum par l'image agrandie
+	const DURATION = 250;
+
+	const dialog = document.querySelector<HTMLDialogElement>('dialog.image-zoom');
+	const zoomed = dialog?.querySelector<HTMLImageElement>('.image-zoom-img');
+
+	if (dialog && zoomed) {
+		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+		let source: HTMLImageElement | null = null;
+		let closing = false;
+
+		// Transformation qui superpose l'image agrandie à l'image d'origine.
+		function transformFromSource(): string | null {
+			if (!source || !zoomed) return null;
+			const from = source.getBoundingClientRect();
+			const to = zoomed.getBoundingClientRect();
+			if (!from.width || !to.width) return null;
+			return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+		}
+
+		function open(image: HTMLImageElement) {
+			if (!dialog || !zoomed) return;
+			source = image;
+			closing = false;
+			dialog.classList.remove('closing');
+
+			const rect = image.getBoundingClientRect();
+			const width = image.naturalWidth || rect.width;
+			const height = image.naturalHeight || rect.height;
+			// Aussi grand que possible tout en restant entièrement visible.
+			const scale = Math.min((window.innerWidth * MARGIN) / width, (window.innerHeight * MARGIN) / height);
+
+			zoomed.src = image.currentSrc || image.src;
+			zoomed.alt = image.alt;
+			dialog.setAttribute('aria-label', image.alt ? `Image agrandie : ${image.alt}` : 'Image agrandie');
+			zoomed.style.width = `${width * scale}px`;
+			zoomed.style.height = `${height * scale}px`;
+			dialog.showModal();
+
+			const start = transformFromSource();
+			if (start && !reducedMotion.matches) {
+				zoomed.animate([{ transform: start }, { transform: 'none' }], {
+					duration: DURATION,
+					easing: 'cubic-bezier(0.2, 0, 0, 1)',
+				});
+			}
+		}
+
+		async function close() {
+			if (!dialog || !zoomed || !dialog.open || closing) return;
+			closing = true;
+			dialog.classList.add('closing');
+
+			const end = transformFromSource();
+			if (end && !reducedMotion.matches) {
+				const animation = zoomed.animate([{ transform: 'none' }, { transform: end }], {
+					duration: DURATION * 0.8,
+					easing: 'cubic-bezier(0.4, 0, 1, 1)',
+					fill: 'forwards',
+				});
+				await animation.finished.catch(() => {});
+				animation.cancel();
+			}
+
+			dialog.close();
+			dialog.classList.remove('closing');
+			closing = false;
+		}
+
+		// Chaque image est placée dans un vrai <button> : il est atteignable avec Tab,
+		// s'active avec Entrée ou Espace et est annoncé comme bouton par les lecteurs d'écran.
+		// Ajouté par le script : sans JavaScript, les images restent de simples images.
+		const selector = dialog.dataset.selector ?? '';
+		document.querySelectorAll<HTMLImageElement>(selector).forEach((image) => {
+			if (image.closest('a, button')) return;
+
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'zoomable';
+			button.setAttribute('aria-haspopup', 'dialog');
+			button.setAttribute('aria-label', image.alt ? `Agrandir l'image : ${image.alt}` : "Agrandir l'image");
+			image.replaceWith(button);
+			button.append(image);
+
+			button.addEventListener('click', () => open(image));
+		});
+
+		// Un clic n'importe où (image, fond, bouton) referme la fenêtre.
+		dialog.addEventListener('click', () => close());
+		// Échap : on referme avec l'animation plutôt que d'un coup.
+		dialog.addEventListener('cancel', (event) => {
+			event.preventDefault();
+			close();
+		});
+		window.addEventListener('resize', () => close());
+	}
+</script>
