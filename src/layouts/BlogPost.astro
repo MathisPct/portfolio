@@ -93,6 +93,13 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 				overflow-x: auto;
 				overflow-y: hidden;
 			}
+			.prose :global(.plantuml) {
+				text-align: center;
+			}
+			.prose :global(.plantuml img) {
+				max-width: 100%;
+				height: auto;
+			}
 			.prose :global(pre.mermaid) {
 				display: flex;
 				justify-content: center;
