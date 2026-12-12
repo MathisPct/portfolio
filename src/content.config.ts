@@ -1,5 +1,5 @@
-import { defineCollection, z } from 'astro:content';
-import { getProjectsList, GitHubProjectSchema } from '../services/projects-github';
+import { defineCollection } from 'astro:content';
+import { getProjectsList, GitHubProjectSchema } from './services/projects-github';
 
 const blog = defineCollection({
 	schema: GitHubProjectSchema,

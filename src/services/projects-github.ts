@@ -1,5 +1,5 @@
 import { GITHUB_TOKEN } from './const';
-import { z } from 'astro:content';
+import { z } from 'astro/zod';
 
 const GITHUB_USERNAME = 'MathisPct'
 const headers = new Headers()
