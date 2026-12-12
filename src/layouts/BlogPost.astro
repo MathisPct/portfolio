@@ -90,10 +90,20 @@ const { title, description, pubDate, updatedDate, thumbnail, links, tags } = Ast
 				font-style: italic;
 			}
 
+			/* Contenu plus large que l'écran (formules, tableaux à nombreuses colonnes,
+			   blocs de code) : il défile horizontalement dans son bloc, la page garde
+			   la largeur de l'écran. */
 			.prose :global(.math-display) {
 				display: block;
 				overflow-x: auto;
 				overflow-y: hidden;
+			}
+			.prose :global(table) {
+				display: block;
+				overflow-x: auto;
+			}
+			.prose :global(pre) {
+				overflow-x: auto;
 			}
 			.prose :global(.plantuml) {
 				text-align: center;
