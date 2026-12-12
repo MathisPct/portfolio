@@ -1,8 +1,15 @@
 import { Marked, type TokenizerAndRendererExtension, type Tokens } from 'marked';
 import katex from 'katex';
+import { deflateRawSync } from 'node:zlib';
 
 // Rend les README comme GitHub : formules LaTeX ($…$, $$…$$, $`…`$, ```math)
 // rendues avec KaTeX au build, et diagrammes ```mermaid rendus dans le navigateur.
+// Les diagrammes PlantUML (```plantuml ou @startuml … @enduml) sont affichés en
+// image SVG générée par le serveur PlantUML.
+
+const PLANTUML_SERVER = 'https://www.plantuml.com/plantuml/svg/';
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const PLANTUML_BASE64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 
 function renderMath(tex: string, displayMode: boolean): string {
     return katex.renderToString(tex.trim(), {
@@ -20,6 +27,25 @@ function escapeHtml(text: string): string {
         .replace(/"/g, '&quot;');
 }
 
+// Encodage des URL PlantUML : deflate brut puis base64 avec l'alphabet PlantUML.
+// https://plantuml.com/text-encoding
+export function encodePlantUml(source: string): string {
+    const deflated = deflateRawSync(Buffer.from(source, 'utf8'), { level: 9 });
+    const padded = Buffer.concat([deflated, Buffer.alloc((3 - (deflated.length % 3)) % 3)]);
+    return [...padded.toString('base64')]
+        .map((char) => PLANTUML_BASE64[BASE64.indexOf(char)])
+        .join('');
+}
+
+function renderPlantUml(source: string): string {
+    let diagram = source.trim();
+    if (!/^@start\w+/.test(diagram)) {
+        diagram = `@startuml\n${diagram}\n@enduml`;
+    }
+    const src = PLANTUML_SERVER + encodePlantUml(diagram);
+    return `<p class="plantuml"><img src="${src}" alt="Diagramme PlantUML" loading="lazy" /></p>\n`;
+}
+
 // Index du premier `$` non échappé, pour que marked s'arrête dessus.
 function findDollar(src: string): number | undefined {
     const match = /(?<!\\)\$/.exec(src);
@@ -27,6 +53,25 @@ function findDollar(src: string): number | undefined {
 }
 
 type MathToken = Tokens.Generic & { text: string; displayMode: boolean };
+
+// Diagramme PlantUML écrit directement dans le README, sans bloc de code.
+const plantUmlBlock: TokenizerAndRendererExtension = {
+    name: 'plantUml',
+    level: 'block',
+    start(src) {
+        const match = /^ {0,3}@startuml/m.exec(src);
+        return match ? match.index : undefined;
+    },
+    tokenizer(src) {
+        const match = /^ {0,3}(@startuml[\s\S]*?@enduml)[^\n]*(?:\n+|$)/.exec(src);
+        if (match) {
+            return { type: 'plantUml', raw: match[0], text: match[1] };
+        }
+    },
+    renderer(token) {
+        return renderPlantUml((token as Tokens.Generic).text);
+    },
+};
 
 const blockMath: TokenizerAndRendererExtension = {
     name: 'blockMath',
@@ -78,12 +123,15 @@ const inlineMath: TokenizerAndRendererExtension = {
 const markdown = new Marked({ gfm: true });
 
 markdown.use({
-    extensions: [blockMath, inlineMath],
+    extensions: [plantUmlBlock, blockMath, inlineMath],
     renderer: {
         code({ text, lang }) {
             const language = (lang ?? '').trim().split(/\s+/)[0].toLowerCase();
             if (language === 'math') {
                 return `<div class="math math-display">${renderMath(text, true)}</div>\n`;
+            }
+            if (language === 'plantuml' || language === 'puml' || language === 'uml') {
+                return renderPlantUml(text);
             }
             if (language === 'mermaid') {
                 return `<pre class="mermaid">${escapeHtml(text)}</pre>\n`;
